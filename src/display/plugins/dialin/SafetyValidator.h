@@ -19,9 +19,9 @@ struct HardLimits {
     static constexpr float maxPressure = 10.0f;            // bar
     static constexpr float maxPreinfusionPressure = 4.0f;  // bar
     static constexpr float minTemperature = 80.0f;         // °C
-    static constexpr float maxTemperature = 96.0f;         // °C
+    static constexpr float maxTemperature = 99.0f;         // °C
     static constexpr float minFlow = 0.5f;                 // g/s
-    static constexpr float maxFlow = 4.0f;                 // g/s
+    static constexpr float maxFlow = 10.0f;                // g/s
     static constexpr float maxPhaseDuration = 90.0f;       // s (default below is 60)
     static constexpr float maxTotalDuration = 90.0f;       // s (default below is 60)
     static constexpr float maxYield = 100.0f;              // g (a sanity bound, not a safety one; default below is 60)
@@ -34,9 +34,9 @@ struct SafetyLimits {
     float maxPressure = 10.0f;
     float maxPreinfusionPressure = 4.0f;
     float minTemperature = 85.0f;
-    float maxTemperature = 96.0f;
+    float maxTemperature = 99.0f;
     float minFlow = 0.5f;
-    float maxFlow = 4.0f;
+    float maxFlow = 10.0f;
     float maxPhaseDuration = 60.0f;
     float maxTotalDuration = 60.0f;
     float maxYield = 60.0f;

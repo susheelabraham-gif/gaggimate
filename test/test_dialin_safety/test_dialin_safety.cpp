@@ -55,13 +55,32 @@ void test_user_cannot_raise_pressure_ceiling() {
     TEST_ASSERT_FALSE(validate(p, loose).empty());
 }
 
-void test_temperature_above_96_rejected() {
+void test_temperature_above_99_rejected() {
     auto p = goodProfile();
-    p.temperature = 97;
-    TEST_ASSERT_TRUE(hasErrorContaining(validate(p, SafetyLimits{}), "Temperature 97.0"));
+    p.temperature = 100;
+    TEST_ASSERT_TRUE(hasErrorContaining(validate(p, SafetyLimits{}), "Temperature 100.0"));
+    p.temperature = 99; // the ceiling itself is allowed
+    TEST_ASSERT_TRUE(validate(p, SafetyLimits{}).empty());
     p.temperature = 93;
-    p.phases[1].temperature = 98;
-    TEST_ASSERT_TRUE(hasErrorContaining(validate(p, SafetyLimits{}), "temperature 98.0"));
+    p.phases[1].temperature = 101;
+    TEST_ASSERT_TRUE(hasErrorContaining(validate(p, SafetyLimits{}), "temperature 101.0"));
+}
+
+// The ceilings a user cannot raise from the Settings tab.
+void test_hard_ceilings_are_99c_and_10gs() {
+    SafetyLimits wild;
+    wild.maxTemperature = 130;
+    wild.maxFlow = 25;
+    wild.clampToHard();
+    TEST_ASSERT_EQUAL_FLOAT(99.0f, wild.maxTemperature);
+    TEST_ASSERT_EQUAL_FLOAT(10.0f, wild.maxFlow);
+    auto p = goodProfile();
+    p.phases[1].pressureMode = false;
+    p.phases[1].flow = 9.5f; // allowed now, with a pressure cap
+    p.phases[1].pressure = 9;
+    TEST_ASSERT_TRUE(validate(p, wild).empty());
+    p.phases[1].flow = 11;
+    TEST_ASSERT_FALSE(validate(p, wild).empty());
 }
 
 void test_flow_phase_without_pressure_cap_rejected() {
@@ -222,7 +241,8 @@ int main() {
     RUN_TEST(test_good_profile_passes);
     RUN_TEST(test_pressure_above_10_bar_rejected);
     RUN_TEST(test_user_cannot_raise_pressure_ceiling);
-    RUN_TEST(test_temperature_above_96_rejected);
+    RUN_TEST(test_temperature_above_99_rejected);
+    RUN_TEST(test_hard_ceilings_are_99c_and_10gs);
     RUN_TEST(test_flow_phase_without_pressure_cap_rejected);
     RUN_TEST(test_pump_percent_rejected_but_pause_allowed);
     RUN_TEST(test_preinfusion_pressure_limited);
