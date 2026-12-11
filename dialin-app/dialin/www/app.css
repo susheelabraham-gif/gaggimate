@@ -930,8 +930,8 @@ details.limits:not([open]) > summary .pill.alarm::after {
 }
 #dash {
   width: 100%;
-  /* The dashboard lays itself out to the height it is given, as it does on a phone. */
-  height: min(720px, max(380px, calc(100vh - 230px)));
+  /* First paint only: fitDashboard() sets the real height from the room left. */
+  height: min(720px, max(260px, calc(100dvh - 230px)));
   border: 0;
   border-radius: 10px;
   margin-top: 8px;
@@ -956,5 +956,120 @@ details.limits:not([open]) > summary .pill.alarm::after {
 @media (prefers-reduced-motion: reduce) {
   .pill.alarm.flashing {
     animation: none;
+  }
+}
+
+/* Readiness strip: one line, reasons behind a tap. */
+#ready {
+  padding: 8px 12px;
+}
+details.readiness > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  min-height: 36px;
+}
+details.readiness > summary::-webkit-details-marker {
+  display: none;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.chip {
+  font-weight: 700;
+  font-size: 0.78rem;
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.chip.met {
+  background: color-mix(in srgb, var(--ok) 14%, var(--card));
+  color: var(--ok);
+}
+.chip.unmet {
+  background: color-mix(in srgb, #c62828 14%, var(--card));
+  color: #c62828;
+}
+.why {
+  font-size: 0.85rem;
+  color: var(--brand);
+  white-space: nowrap;
+}
+details.readiness[open] .why::after {
+  content: ' ▴';
+}
+details.readiness:not([open]) .why::after {
+  content: ' ▾';
+}
+.readiness-body {
+  border-top: 1px solid var(--line);
+  margin-top: 6px;
+  padding-top: 2px;
+}
+
+/* The strip carries the full-screen link only in landscape, where the dashboard
+   card's own title row is hidden to save height. */
+.readiness .full-screen {
+  display: none;
+  text-decoration: none;
+  font-size: 1rem;
+  padding: 4px 6px;
+}
+
+/* Landscape on a phone: ~390px tall in all. Shrink the furniture and give the rest
+   of the height to the dashboard, so nothing needs page scrolling. */
+@media (orientation: landscape) and (max-height: 560px) {
+  header.top {
+    padding: 4px 12px;
+    min-height: 0;
+  }
+  header.top .back,
+  header.top h1,
+  header.top strong {
+    font-size: 0.95rem;
+  }
+  header.top .conn {
+    font-size: 0.7rem;
+    padding: 2px 8px;
+  }
+  details.readiness > summary {
+    min-height: 30px;
+  }
+  #ready {
+    padding: 5px 10px;
+  }
+  /* The card's own title row costs 20px of a 390px screen: the strip carries the
+     full-screen link instead. */
+  .dash-card .row.spread {
+    display: none;
+  }
+  .readiness .full-screen {
+    display: inline;
+  }
+  main {
+    padding-bottom: 6px;
+  }
+  .tabs {
+    padding-top: 2px;
+  }
+  .tabs button {
+    padding: 6px 2px;
+    font-size: 0.82rem;
+  }
+  main {
+    padding-top: 6px;
+  }
+  #tab-machine .card {
+    padding: 6px 10px;
+    margin-bottom: 6px;
+  }
+  .dash-card .row.spread {
+    font-size: 0.85rem;
   }
 }

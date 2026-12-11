@@ -316,3 +316,14 @@ test('readiness panel shows standing pressure, and hides it during a shot', asyn
   // switched off
   assert.equal(readyLines({ ...base, maxRestingPressure: 0, pressure: 9 }).some(l => l.key === 'pressure'), false);
 });
+
+test('readiness chips: the short label for each condition', async () => {
+  const { readyLines } = await import('../dialin/www/machine.js');
+  const warming = readyLines({ enabled: true, mode: 1, preheatArmed: true, preheatSeconds: 300, preheatRequiredS: 900, preheatOk: false,
+    temperatureTolerance: 1, temperature: 84.2, targetTemperature: 93, temperatureOk: false,
+    maxRestingPressure: 0.8, pressure: 0.3, pressureOk: true, flushes: 1, flushesRequired: 2, flushOk: false });
+  assert.deepEqual(warming.map(l => l.chip), ['5:00', '84°', '0.3 bar', '1/2 flushed']);
+  const hot = readyLines({ enabled: true, mode: 1, preheatArmed: false, preheatSeconds: 4000, preheatRequiredS: 900, preheatOk: true,
+    temperatureTolerance: 0, maxRestingPressure: 0, flushes: 2, flushesRequired: 2, flushOk: true });
+  assert.deepEqual(hot.map(l => l.chip), ['Hot', '2/2 flushed']);
+});

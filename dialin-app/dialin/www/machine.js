@@ -26,12 +26,13 @@ export function readyLines(ready) {
     out.push({
       key: 'preheat',
       label: 'Warmed up',
+      chip: fmtDuration(Math.max(0, ready.preheatSeconds)),
       value: `${fmtDuration(Math.max(0, ready.preheatSeconds))} of ${fmtDuration(ready.preheatRequiredS)}`,
       met: !!ready.preheatOk,
       note: ready.preheatOk ? 'Ready' : `${fmtDuration(left)} to go`,
     });
   } else if (!standby) {
-    out.push({ key: 'preheat', label: 'Warmed up', value: 'Machine is hot', met: true, note: 'No long standby since the last shot' });
+    out.push({ key: 'preheat', label: 'Warmed up', chip: 'Hot', value: 'Machine is hot', met: true, note: 'No long standby since the last shot' });
   }
   if (ready.temperatureTolerance > 0 && !standby) {
     const t = Number(ready.temperature);
@@ -39,6 +40,7 @@ export function readyLines(ready) {
     out.push({
       key: 'temperature',
       label: 'At brew temperature',
+      chip: Number.isFinite(t) ? `${t.toFixed(0)}°` : '—',
       value: Number.isFinite(t) ? `${t.toFixed(1)} °C` : '—',
       met: !!ready.temperatureOk,
       note: ready.temperatureOk
@@ -51,6 +53,7 @@ export function readyLines(ready) {
     out.push({
       key: 'pressure',
       label: 'Brew head pressure',
+      chip: Number.isFinite(bar) ? `${bar.toFixed(1)} bar` : '—',
       value: Number.isFinite(bar) ? `${bar.toFixed(1)} bar` : '—',
       met: !!ready.pressureOk,
       note: ready.pressureOk
@@ -61,11 +64,26 @@ export function readyLines(ready) {
   out.push({
     key: 'flush',
     label: 'Brew head flushed',
+    chip: `${Math.min(ready.flushes, ready.flushesRequired)}/${ready.flushesRequired} flushed`,
     value: `${Math.min(ready.flushes, ready.flushesRequired)} of ${ready.flushesRequired}`,
     met: !!ready.flushOk,
     note: ready.flushOk ? 'Ready' : `${ready.flushesRequired - ready.flushes} more before the next shot`,
   });
   return out;
+}
+
+// The dashboard takes whatever height is left under the strip, so the tab never
+// scrolls as a page: in landscape there is very little of it, and a scroll would
+// hide the controls.
+function fitDashboard(frame) {
+  if (!frame || frame.hidden) return;
+  const top = frame.getBoundingClientRect().top;
+  const want = Math.max(150, Math.round(window.innerHeight - top - 14));
+  frame.style.height = `${want}px`;
+  // Padding below the frame varies with the theme, so take off whatever still
+  // sticks out rather than guessing it.
+  const over = document.documentElement.scrollHeight - window.innerHeight;
+  if (over > 0) frame.style.height = `${Math.max(150, want - over)}px`;
 }
 
 export function initMachine({ gm, getStatus }) {
@@ -84,30 +102,44 @@ export function initMachine({ gm, getStatus }) {
     }
     if (!ready.enabled) {
       panel.innerHTML =
-        '<div class="row spread"><strong>Shot readiness</strong><span class="muted small">off</span></div>' +
-        '<p class="muted small">Dial-in is not checking the preheat or the flushes. Turn it back on in Settings.</p>';
+        '<div class="row spread"><span class="muted small">Dial-in is not checking the machine before a shot. Turn it back on in Settings.</span></div>';
       return;
     }
     const lines = readyLines(ready);
     const all = lines.every(l => l.met);
     const standby = ready.mode === 0;
-    // The preheat clock ticks on between polls.
-    panel.innerHTML =
-      `<div class="row spread"><strong>Shot readiness</strong>
-        <span class="pill ${standby ? '' : all ? 'ok' : 'alarm flashing'}">${standby ? 'In standby' : all ? 'Ready to brew' : 'Not ready'}</span></div>` +
-      lines
-        .map(
-          l => `<div class="ready-row"><span>${l.label}</span>
-            <span class="ready-value ${l.met ? 'met' : 'unmet'}">${l.value}</span>
-            <span class="muted small">${l.note}</span></div>`,
-        )
-        .join('') +
-      (standby
-        ? '<p class="muted small">Wake the machine to start the preheat.</p>'
-        : all
-          ? ''
-          : '<p class="small">Brewing now asks you to confirm first.</p>');
+    // One line: the verdict, a chip for each condition, and the reasons a tap away.
+    // Stays open while the figures tick if the reader opened it.
+    const open = panel.querySelector('details')?.open ?? false;
+    const html = `<details class="readiness"${open ? ' open' : ''}>
+      <summary>
+        <span class="pill ${standby ? '' : all ? 'ok' : 'alarm flashing'}">${standby ? 'In standby' : all ? 'Ready to brew' : 'Not ready'}</span>
+        <span class="chips">${lines.map(l => `<span class="chip ${l.met ? 'met' : 'unmet'}">${l.chip ?? l.value}</span>`).join('')}</span>
+        <span class="why">${all || standby ? 'Details' : 'Why?'}</span>
+        <a class="full-screen" href="/" target="_top" title="Open the dashboard full screen">&#10530;</a>
+      </summary>
+      <div class="readiness-body">
+        ${lines
+          .map(
+            l => `<div class="ready-row"><span>${l.label}</span>
+              <span class="ready-value ${l.met ? 'met' : 'unmet'}">${l.value}</span>
+              <span class="muted small">${l.note}</span></div>`,
+          )
+          .join('')}
+        ${standby
+          ? '<p class="muted small">Wake the machine to start the preheat.</p>'
+          : all
+            ? '<p class="muted small">Everything the machine asks for before a shot is done.</p>'
+            : '<p class="small">Brewing now asks you to confirm first.</p>'}
+      </div>
+    </details>`;
+    panel.innerHTML = html;
+    panel.querySelector('details')?.addEventListener('toggle', () => fitDashboard(frame));
+    fitDashboard(frame);
   }
+
+  window.addEventListener('resize', () => fitDashboard(frame));
+  window.addEventListener('orientationchange', () => setTimeout(() => fitDashboard(frame), 250));
 
   // The dashboard is only loaded once the tab is opened, and its navigation hidden
   // as soon as it is there.
@@ -131,6 +163,7 @@ export function initMachine({ gm, getStatus }) {
     };
     frame.addEventListener('load', () => {
       strip();
+      fitDashboard(frame);
       // The dashboard draws itself after loading; keep trying briefly.
       let n = 0;
       const again = setInterval(() => {
@@ -144,6 +177,7 @@ export function initMachine({ gm, getStatus }) {
     show() {
       mountDashboard();
       render();
+      requestAnimationFrame(() => fitDashboard(frame));
       clearInterval(timer);
       clearInterval(poll);
       // Tick the clock locally every second; ask the machine every two, so a flush
