@@ -226,6 +226,7 @@ export function initFeedback({ gm, toast, getSettings, isBusy, onDone }) {
 
   function close() {
     overlay.hidden = true;
+    setTimeout(check, 800); // another shot may already be waiting
     overlay.innerHTML = '';
     document.body.classList.remove('locked');
     current = null;
@@ -250,5 +251,10 @@ export function initFeedback({ gm, toast, getSettings, isBusy, onDone }) {
   gm.addEventListener('connection', e => e.detail && check());
   gm.addEventListener('evt:history-shot-saved', () => setTimeout(check, 1500));
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && check());
+  // Those three can all be missed: a phone suspends its connection when it sleeps, and
+  // a dropped event would leave a shot unrated with nothing on screen to say so. Asking
+  // the machine every 15 seconds while the page is in front costs almost nothing, and
+  // works on whichever tab the person is looking at.
+  setInterval(() => document.visibilityState === 'visible' && check(), 15000);
   return { check };
 }

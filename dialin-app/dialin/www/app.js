@@ -40,6 +40,7 @@ function showTab(name, setHash = true) {
   if (name === 'settings') renderSettings();
   if (name === 'machine') machine.show();
   else machine.hide();
+  feedback.check(); // a shot waiting to be rated follows the person between tabs
   history.replaceState(null, '', `#${name}`);
 }
 
@@ -459,7 +460,7 @@ const beans = initBeans({
   toast,
   getSettings: () => ({ ...appSettings, limits: pluginInfo?.limits, tempOffset: pluginInfo?.tempOffset ?? null }),
 });
-initFeedback({
+const feedback = initFeedback({
   gm,
   toast,
   getSettings: () => ({ ...appSettings, limits: pluginInfo?.limits, tempOffset: pluginInfo?.tempOffset ?? null }),
