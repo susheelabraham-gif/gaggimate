@@ -46,6 +46,18 @@ export function readyLines(ready) {
         : `Target ${target.toFixed(0)} °C ±${ready.temperatureTolerance} °C, and steady`,
     });
   }
+  if (ready.maxRestingPressure > 0 && !standby && !ready.brewing) {
+    const bar = Number(ready.pressure);
+    out.push({
+      key: 'pressure',
+      label: 'Brew head pressure',
+      value: Number.isFinite(bar) ? `${bar.toFixed(1)} bar` : '—',
+      met: !!ready.pressureOk,
+      note: ready.pressureOk
+        ? `Under ${ready.maxRestingPressure} bar`
+        : `Open the steam valve to let it down to ${ready.maxRestingPressure} bar`,
+    });
+  }
   out.push({
     key: 'flush',
     label: 'Brew head flushed',

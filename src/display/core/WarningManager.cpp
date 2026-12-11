@@ -21,6 +21,7 @@ const WarningInfo WARNING_INFO[WARNING_TYPE_COUNT] = {
     {"dialinPreheat", "Still warming up (Dial-in asks for a longer preheat)"},
     {"dialinFlushes", "Flush the brew head before this shot"},
     {"dialinTemp", "Not at the profile's brew temperature yet"},
+    {"dialinPressure", "Pressure in the brew head: bleed it off first"},
 };
 } // namespace
 
@@ -87,6 +88,7 @@ void WarningManager::evaluate() {
     active[WARNING_DIALIN_PREHEAT] = DialIn.isPreheatShort();
     active[WARNING_DIALIN_FLUSHES] = DialIn.isFlushShort();
     active[WARNING_DIALIN_TEMP] = DialIn.isTemperatureShort();
+    active[WARNING_DIALIN_PRESSURE] = DialIn.isPressureHigh();
 
     level[WARNING_WATER] = settings.getWarnWaterLevel();
     level[WARNING_FLUSH] = settings.getWarnFlush();
@@ -105,6 +107,7 @@ void WarningManager::evaluate() {
     level[WARNING_DIALIN_PREHEAT] = WARNING_LEVEL_ERROR;
     level[WARNING_DIALIN_FLUSHES] = WARNING_LEVEL_ERROR;
     level[WARNING_DIALIN_TEMP] = WARNING_LEVEL_ERROR;
+    level[WARNING_DIALIN_PRESSURE] = WARNING_LEVEL_ERROR;
 }
 
 bool WarningManager::isWarn(WarningType type) const { return active[type] && level[type] == WARNING_LEVEL_WARN; }

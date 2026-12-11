@@ -658,6 +658,10 @@ void DialInPlugin::handleStatus(AsyncWebServerRequest *request) {
     ready["targetTemperature"] = controller->getTargetTemp();
     ready["temperatureTolerance"] = gate.temperatureTolerance;
     ready["temperatureOk"] = !isTemperatureShort();
+    ready["pressure"] = controller->getCurrentPressure();
+    ready["maxRestingPressure"] = gate.maxRestingPressure;
+    ready["pressureOk"] = !isPressureHigh();
+    ready["brewing"] = controller->isActive();
     if (controller->isSDCard()) {
         doc["totalBytes"] = (double)SD_MMC.totalBytes();
         doc["usedBytes"] = (double)SD_MMC.usedBytes();
@@ -902,6 +906,14 @@ bool DialInPlugin::isTemperatureShort() const {
     return !controller->getWarnings().isTemperatureStable();
 }
 
+// Only while the machine is sitting there: during a shot or a flush the pump is
+// meant to build pressure.
+bool DialInPlugin::isPressureHigh() const {
+    if (!gate.enabled || gate.maxRestingPressure <= 0 || currentMode != MODE_BREW || controller->isActive())
+        return false;
+    return controller->getCurrentPressure() > gate.maxRestingPressure;
+}
+
 bool DialInPlugin::isFlushShort() const {
     if (!gate.enabled || currentMode != MODE_BREW)
         return false;
@@ -922,6 +934,7 @@ void DialInPlugin::loadGate() {
         gate.flushesRequired = std::clamp((int)(doc["flushesRequired"] | gate.flushesRequired), 0, 10);
         gate.standbyMinutes = std::clamp((int)(doc["standbyMinutes"] | gate.standbyMinutes), 0, 240);
         gate.temperatureTolerance = std::clamp((float)(doc["temperatureTolerance"] | gate.temperatureTolerance), 0.0f, 10.0f);
+        gate.maxRestingPressure = std::clamp((float)(doc["maxRestingPressure"] | gate.maxRestingPressure), 0.0f, 10.0f);
     }
     f.close();
 }
@@ -939,6 +952,7 @@ void DialInPlugin::saveGate() {
     doc["flushesRequired"] = gate.flushesRequired;
     doc["standbyMinutes"] = gate.standbyMinutes;
     doc["temperatureTolerance"] = gate.temperatureTolerance;
+    doc["maxRestingPressure"] = gate.maxRestingPressure;
     serializeJson(doc, f);
     f.close();
 }
@@ -955,6 +969,7 @@ void DialInPlugin::handleGate(AsyncWebServerRequest *request, const std::string 
         gate.flushesRequired = std::clamp((int)(in["flushesRequired"] | gate.flushesRequired), 0, 10);
         gate.standbyMinutes = std::clamp((int)(in["standbyMinutes"] | gate.standbyMinutes), 0, 240);
         gate.temperatureTolerance = std::clamp((float)(in["temperatureTolerance"] | gate.temperatureTolerance), 0.0f, 10.0f);
+        gate.maxRestingPressure = std::clamp((float)(in["maxRestingPressure"] | gate.maxRestingPressure), 0.0f, 10.0f);
         saveGate();
     }
     JsonDocument doc;
@@ -965,6 +980,7 @@ void DialInPlugin::handleGate(AsyncWebServerRequest *request, const std::string 
     g["flushesRequired"] = gate.flushesRequired;
     g["standbyMinutes"] = gate.standbyMinutes;
     g["temperatureTolerance"] = gate.temperatureTolerance;
+    g["maxRestingPressure"] = gate.maxRestingPressure;
     sendJson(request, 200, doc);
 }
 

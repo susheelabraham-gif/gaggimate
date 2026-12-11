@@ -255,6 +255,7 @@ $('#gate').addEventListener('submit', async e => {
       standbyMinutes: Number(f.standbyMinutes) || 0,
       flushesRequired: Number(f.flushesRequired) || 0,
       temperatureTolerance: Number(f.temperatureTolerance) || 0,
+      maxRestingPressure: Number(f.maxRestingPressure) || 0,
     });
     // Keep the status in step so the Machine tab shows the new figures at once.
     if (pluginInfo?.ready && res.gate) {
@@ -264,6 +265,7 @@ $('#gate').addEventListener('submit', async e => {
         standbyMinutes: res.gate.standbyMinutes,
         flushesRequired: res.gate.flushesRequired,
         temperatureTolerance: res.gate.temperatureTolerance,
+        maxRestingPressure: res.gate.maxRestingPressure,
       });
     }
     toast('Saved on the machine.', 'ok');
@@ -340,6 +342,8 @@ function renderGateSettings() {
     <label><span>Standby that counts as cold</span><span class="input"><input name="standbyMinutes" type="number" min="0" max="240" step="1" value="${g.standbyMinutes}" inputmode="numeric"/><span class="unit">min</span></span></label>
     <label><span>Temperature tolerance</span><span class="input"><input name="temperatureTolerance" type="number" min="0" max="10" step="0.5" value="${g.temperatureTolerance}" inputmode="decimal"/><span class="unit">°C</span></span>
       <span class="muted small">How far from the profile's brew temperature still counts as ready. 0 turns the check off.</span></label>
+    <label><span>Pressure left in the head</span><span class="input"><input name="maxRestingPressure" type="number" min="0" max="10" step="0.1" value="${g.maxRestingPressure}" inputmode="decimal"/><span class="unit">bar</span></span>
+      <span class="muted small">Most the head may hold before a shot. Above it, bleed the pressure off at the steam valve. 0 turns the check off.</span></label>
     <label><span>Flushes before a shot</span><span class="input"><input name="flushesRequired" type="number" min="0" max="10" step="1" value="${g.flushesRequired}" inputmode="numeric"/><span class="unit">flushes</span></span>
       <span class="muted small">Counted again after every shot.</span></label>
     <button type="submit" class="primary">Save</button>`;

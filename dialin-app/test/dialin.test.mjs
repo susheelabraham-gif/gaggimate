@@ -299,3 +299,20 @@ test('shot readiness panel: what it says in each state', async () => {
   assert.deepEqual(readyLines({ enabled: true, mode: 0, preheatArmed: false, preheatSeconds: -1, preheatRequiredS: 900, preheatOk: true, flushes: 0, flushesRequired: 2, flushOk: true }).map(l => l.key), ['flush']);
   assert.deepEqual(readyLines({ enabled: false }), []);
 });
+
+test('readiness panel shows standing pressure, and hides it during a shot', async () => {
+  const { readyLines } = await import('../dialin/www/machine.js');
+  const base = { enabled: true, mode: 1, preheatArmed: false, preheatSeconds: 900, preheatRequiredS: 900, preheatOk: true,
+    temperatureTolerance: 1, temperature: 93, targetTemperature: 93, temperatureOk: true,
+    maxRestingPressure: 0.8, flushes: 2, flushesRequired: 2, flushOk: true };
+  const high = readyLines({ ...base, pressure: 6.4, pressureOk: false }).find(l => l.key === 'pressure');
+  assert.equal(high.value, '6.4 bar');
+  assert.equal(high.met, false);
+  assert.match(high.note, /steam valve/);
+  const fine = readyLines({ ...base, pressure: 0.6, pressureOk: true }).find(l => l.key === 'pressure');
+  assert.equal(fine.met, true);
+  // while a shot runs, pressure is meant to be high: the line goes away
+  assert.equal(readyLines({ ...base, pressure: 9, pressureOk: false, brewing: true }).some(l => l.key === 'pressure'), false);
+  // switched off
+  assert.equal(readyLines({ ...base, maxRestingPressure: 0, pressure: 9 }).some(l => l.key === 'pressure'), false);
+});
