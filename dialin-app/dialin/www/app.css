@@ -137,9 +137,21 @@ body {
   color: var(--muted);
   font: inherit;
   font-weight: 600;
-  padding: 10px 6px;
+  padding: 10px 4px;
   border-bottom: 2px solid transparent;
   cursor: pointer;
+  white-space: nowrap; /* five tabs: never break a label across two lines */
+}
+/* Narrow phones: shrink the labels rather than wrap or clip them. */
+@media (max-width: 430px) {
+  .tabs {
+    gap: 0;
+    padding-inline: 6px;
+  }
+  .tabs button {
+    font-size: 0.86rem;
+    padding: 10px 2px;
+  }
 }
 .tabs button[aria-selected='true'] {
   color: var(--ink);
@@ -880,4 +892,48 @@ details.limits:not([open]) > summary .pill.alarm::after {
 }
 .center {
   text-align: center;
+}
+
+/* Machine tab: readiness panel and the embedded GaggiMate dashboard */
+.ready-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: 'label value' 'note note';
+  gap: 2px 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  align-items: baseline;
+}
+.ready-row > span:first-child {
+  grid-area: label;
+}
+.ready-row .ready-value {
+  grid-area: value;
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+.ready-row .ready-value.unmet {
+  color: #c62828;
+}
+.ready-row .ready-value.met {
+  color: #1b7f4b;
+}
+.ready-row .small {
+  grid-area: note;
+}
+.pill.ok {
+  background: #1b7f4b;
+  color: #fff;
+}
+.dash-card {
+  padding-bottom: 8px;
+}
+#dash {
+  width: 100%;
+  /* The dashboard lays itself out to the height it is given, as it does on a phone. */
+  height: min(720px, max(380px, calc(100vh - 230px)));
+  border: 0;
+  border-radius: 10px;
+  margin-top: 8px;
+  background: transparent;
 }

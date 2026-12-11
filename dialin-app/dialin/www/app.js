@@ -4,6 +4,7 @@ import { aiSettings, DEFAULT_MODEL } from './lib/ai.js';
 import { initBeans, thumbSrc } from './beans.js';
 import { fetchProfileThumb } from './lib/thumb.js';
 import { offsetForShot } from './lib/dialin.js';
+import { initMachine } from './machine.js';
 import { initFeedback } from './feedback.js';
 
 const gm = new GaggiMate();
@@ -37,6 +38,8 @@ function showTab(name, setHash = true) {
   if (name === 'profiles') renderProfiles();
   if (name === 'beans') beans.render();
   if (name === 'settings') renderSettings();
+  if (name === 'machine') machine.show();
+  else machine.hide();
   history.replaceState(null, '', `#${name}`);
 }
 
@@ -242,7 +245,34 @@ const LIMIT_FIELDS = [
   ['maxYieldStep', 'Max yield change per shot', 'g', 1],
 ];
 
+$('#gate').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target).entries());
+  try {
+    const res = await gm.setGate({
+      enabled: !!f.enabled,
+      preheatMinutes: Number(f.preheatMinutes) || 0,
+      standbyMinutes: Number(f.standbyMinutes) || 0,
+      flushesRequired: Number(f.flushesRequired) || 0,
+    });
+    // Keep the status in step so the Machine tab shows the new figures at once.
+    if (pluginInfo?.ready && res.gate) {
+      Object.assign(pluginInfo.ready, {
+        enabled: res.gate.enabled,
+        preheatRequiredS: res.gate.preheatMinutes * 60,
+        standbyMinutes: res.gate.standbyMinutes,
+        flushesRequired: res.gate.flushesRequired,
+      });
+    }
+    toast('Saved on the machine.', 'ok');
+    renderGateSettings();
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+});
+
 async function renderSettings() {
+  renderGateSettings();
   try {
     pluginInfo = await gm.pluginStatus();
   } catch (err) {
@@ -287,11 +317,28 @@ async function loadAppSettings() {
   } catch {
     /* limits default inside the logic */
   }
-  if (currentTab === 'settings') renderAppSettings();
+  if (currentTab === 'machine') machine.render();
+  if (currentTab === 'settings') {
+    renderAppSettings();
+    renderGateSettings();
+  }
   // The machine's status carries the temperature offset, and the coffees and the last
   // shot are drawn before it arrives: draw them again now that it is known.
   if (currentTab === 'beans') beans.refreshList();
   loadLastShot();
+}
+
+function renderGateSettings() {
+  const g = pluginInfo?.ready;
+  if (!g) return;
+  $('#gate').innerHTML = `
+    <label class="check"><input type="checkbox" name="enabled" ${g.enabled ? 'checked' : ''}/> <span>Check the machine is ready before a shot</span></label>
+    <label><span>Warm up for</span><span class="input"><input name="preheatMinutes" type="number" min="0" max="120" step="1" value="${g.preheatRequiredS / 60}" inputmode="numeric"/><span class="unit">min</span></span>
+      <span class="muted small">After the machine has been in standby a while, a shot needs this long in brew mode first.</span></label>
+    <label><span>Standby that counts as cold</span><span class="input"><input name="standbyMinutes" type="number" min="0" max="240" step="1" value="${g.standbyMinutes}" inputmode="numeric"/><span class="unit">min</span></span></label>
+    <label><span>Flushes before a shot</span><span class="input"><input name="flushesRequired" type="number" min="0" max="10" step="1" value="${g.flushesRequired}" inputmode="numeric"/><span class="unit">flushes</span></span>
+      <span class="muted small">Counted again after every shot.</span></label>
+    <button type="submit" class="primary">Save</button>`;
 }
 
 function renderAppSettings() {
@@ -396,6 +443,8 @@ $('#limits').addEventListener('submit', async e => {
 });
 
 // ---------------------------------------------------------------- start
+const machine = initMachine({ gm, getStatus: () => pluginInfo });
+
 const beans = initBeans({
   gm,
   root: $('#tab-beans'),

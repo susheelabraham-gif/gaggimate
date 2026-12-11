@@ -278,3 +278,24 @@ test('calibration log: which offset a shot was pulled on, and where it changed',
   assert.equal(offsetForShot(two, { id: 15 }, 11), 11);
   assert.equal(offsetForShot(two, { id: 12 }, 11), 13);
 });
+
+test('shot readiness panel: what it says in each state', async () => {
+  const { readyLines, fmtDuration } = await import('../dialin/www/machine.js');
+  assert.equal(fmtDuration(0), '0:00');
+  assert.equal(fmtDuration(754), '12:34');
+  // woken from a long standby: both conditions unmet
+  const cold = readyLines({ enabled: true, mode: 1, preheatArmed: true, preheatSeconds: 300, preheatRequiredS: 900, preheatOk: false, flushes: 0, flushesRequired: 2, flushOk: false });
+  assert.deepEqual(cold.map(l => [l.value, l.met]), [['5:00 of 15:00', false], ['0 of 2', false]]);
+  assert.equal(cold[0].note, '10:00 to go');
+  // warm machine, one flush done
+  const warm = readyLines({ enabled: true, mode: 1, preheatArmed: false, preheatSeconds: 4000, preheatRequiredS: 900, preheatOk: true, flushes: 1, flushesRequired: 2, flushOk: false });
+  assert.deepEqual(warm.map(l => [l.value, l.met]), [['Machine is hot', true], ['1 of 2', false]]);
+  assert.equal(warm[1].note, '1 more before the next shot');
+  // ready
+  const ready = readyLines({ enabled: true, mode: 1, preheatArmed: true, preheatSeconds: 1000, preheatRequiredS: 900, preheatOk: true, flushes: 3, flushesRequired: 2, flushOk: true });
+  assert.ok(ready.every(l => l.met));
+  assert.equal(ready[1].value, '2 of 2'); // never "3 of 2"
+  // in standby only the flush line shows; switched off, nothing does
+  assert.deepEqual(readyLines({ enabled: true, mode: 0, preheatArmed: false, preheatSeconds: -1, preheatRequiredS: 900, preheatOk: true, flushes: 0, flushesRequired: 2, flushOk: true }).map(l => l.key), ['flush']);
+  assert.deepEqual(readyLines({ enabled: false }), []);
+});

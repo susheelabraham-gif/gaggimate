@@ -21,7 +21,7 @@ class Controller;
 class PluginManager;
 struct Profile;
 
-#define DIALIN_PLUGIN_VERSION "0.6.1"
+#define DIALIN_PLUGIN_VERSION "0.7.0"
 // GaggiMate 1.10 added ratio targets and a profile dose.
 #define DIALIN_HAS_RATIO_TARGET 1
 
@@ -44,6 +44,14 @@ class DialInPlugin : public Plugin {
     // The app stores what is left after the shot id it counted; the plugin subtracts
     // the shots pulled since then, so the figure stays right between app visits.
     bool isCoffeeLow() const { return stockShotsLeft() >= 0 && stockShotsLeft() < LOW_STOCK_SHOTS; }
+
+    // Shot-readiness gate. After a long standby the machine needs time to warm through,
+    // and the brew head needs flushing before each shot; while either is short, brewing
+    // asks for confirmation first. Both are off while the gate is disabled.
+    bool isPreheatShort() const;
+    bool isFlushShort() const;
+    int preheatSeconds() const; // seconds in brew mode since waking, -1 when not warming up
+    int flushCount() const { return flushes; }
 
     // Exposed for tests: "YYYY-MM-DD" strictly before today's date.
     static bool isPastDate(const String &useBy, const String &today);
@@ -68,6 +76,10 @@ class DialInPlugin : public Plugin {
     void onShotSaved(int shotId);
     String dialingBeanFor(const String &profileId, const String &profileLabel);
     void refreshExpiry();
+    void onModeChange(int mode);
+    void loadGate();
+    void saveGate();
+    void handleGate(AsyncWebServerRequest *request, const std::string &body, bool write);
     int stockShotsLeft() const;
     // The machine's temperature offset changes what a profile's temperature means at
     // the puck, so every change is written to the calibration log with the time and the
@@ -93,6 +105,19 @@ class DialInPlugin : public Plugin {
     String pendingBean;
 
     static constexpr int LOW_STOCK_SHOTS = 4;
+
+    // Shot-readiness gate (minutes, flushes). Defaults are the ones asked for.
+    struct Gate {
+        bool enabled = true;
+        int preheatMinutes = 15;  // in brew mode before the first shot after a long standby
+        int flushesRequired = 2;  // flushes of the brew head before every shot
+        int standbyMinutes = 10;  // standby this long arms the preheat requirement
+    } gate;
+    int currentMode = -1;
+    unsigned long brewModeSince = 0;   // millis() when brew mode was entered, 0 when not in it
+    unsigned long standbySince = 0;    // millis() when standby was entered, 0 when not in it
+    bool preheatArmed = false;         // woke from a long standby and has not brewed since
+    int flushes = 0;                   // flushes since waking or since the last shot
     String expiredBean;
     int knownOffset = INT32_MIN; // the offset last written to the calibration log
     int lastShotId = -1;         // most recent shot seen, stamped on a calibration record

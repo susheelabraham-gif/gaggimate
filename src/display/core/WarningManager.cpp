@@ -18,6 +18,8 @@ const WarningInfo WARNING_INFO[WARNING_TYPE_COUNT] = {
     {"dialinFeedback", "Rate your last shot in Dial-in"},
     {"dialinExpired", "Coffee past use-by date (new bag? scan it in Dial-in)"},
     {"dialinLowStock", "Coffee nearly finished (under 4 shots left)"},
+    {"dialinPreheat", "Still warming up (Dial-in asks for a longer preheat)"},
+    {"dialinFlushes", "Flush the brew head before this shot"},
 };
 } // namespace
 
@@ -81,6 +83,8 @@ void WarningManager::evaluate() {
     active[WARNING_DIALIN_FEEDBACK] = DialIn.isFeedbackPending();
     active[WARNING_DIALIN_EXPIRED] = DialIn.isCoffeeExpired();
     active[WARNING_DIALIN_LOWSTOCK] = DialIn.isCoffeeLow();
+    active[WARNING_DIALIN_PREHEAT] = DialIn.isPreheatShort();
+    active[WARNING_DIALIN_FLUSHES] = DialIn.isFlushShort();
 
     level[WARNING_WATER] = settings.getWarnWaterLevel();
     level[WARNING_FLUSH] = settings.getWarnFlush();
@@ -95,6 +99,9 @@ void WarningManager::evaluate() {
     level[WARNING_DIALIN_EXPIRED] = WARNING_LEVEL_ERROR;
     // Warn level: shown on the display, but it never gets between you and a shot.
     level[WARNING_DIALIN_LOWSTOCK] = WARNING_LEVEL_WARN;
+    // Error level: pressing brew asks to confirm before a shot that is not ready.
+    level[WARNING_DIALIN_PREHEAT] = WARNING_LEVEL_ERROR;
+    level[WARNING_DIALIN_FLUSHES] = WARNING_LEVEL_ERROR;
 }
 
 bool WarningManager::isWarn(WarningType type) const { return active[type] && level[type] == WARNING_LEVEL_WARN; }

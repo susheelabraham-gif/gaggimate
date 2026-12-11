@@ -161,6 +161,12 @@ export class GaggiMate extends EventTarget {
   pluginStatus() {
     return this.api('GET', '/status');
   }
+  getGate() {
+    return this.api('GET', '/gate');
+  }
+  setGate(gate) {
+    return this.api('POST', '/gate', gate);
+  }
   setLimits(limits) {
     return this.api('POST', '/limits', limits);
   }

@@ -39,6 +39,7 @@
     </header>
 
     <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="machine">Machine</button>
       <button role="tab" data-tab="beans">Coffees</button>
       <button role="tab" data-tab="shot" aria-selected="true">Last shot</button>
       <button role="tab" data-tab="profiles">Profiles</button>
@@ -46,6 +47,14 @@
     </nav>
 
     <main>
+      <section id="tab-machine" class="tab" hidden>
+        <div id="ready" class="card"></div>
+        <div class="card dash-card">
+          <div class="row spread"><strong>Machine dashboard</strong><a id="dash-open" href="/" target="_top" class="link small">Open full screen ›</a></div>
+          <iframe id="dash" title="GaggiMate dashboard" src="about:blank" loading="lazy"></iframe>
+        </div>
+      </section>
+
       <section id="tab-beans" class="tab" hidden></section>
 
       <section id="tab-shot" class="tab">
@@ -62,6 +71,11 @@
       </section>
 
       <section id="tab-settings" class="tab" hidden>
+        <div class="card">
+          <h2>Before a shot</h2>
+          <p class="muted">The machine asks you to confirm if it is not warmed up or the brew head has not been flushed.</p>
+          <form id="gate" class="limits"></form>
+        </div>
         <div class="card">
           <h2>Safety limits</h2>
           <p class="muted">Every profile the assistant saves must stay inside these. You can tighten them; the machine never allows more than its hard limits.</p>

@@ -3,6 +3,7 @@
 #include <ArduinoJson.h>
 #include <LittleFS.h>
 #include <SD_MMC.h>
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -26,6 +27,7 @@ static constexpr const char *INDEX_GZ = "/dialin/www/index.html.gz";
 static constexpr const char *DATA_DIR = "/dialin/data";
 static constexpr const char *LIMITS_PATH = "/dialin/limits.json";
 static constexpr const char *STATE_PATH = "/dialin/state.json";
+static constexpr const char *GATE_PATH = "/dialin/gate.json";
 static constexpr const char *DATA_PREFIX = "/api/dialin/data/";
 static constexpr size_t MAX_BODY = 64 * 1024;
 static constexpr const char *LOGO_PATH = "/dialin/logo.tmp";
@@ -231,8 +233,15 @@ void DialInPlugin::setup(Controller *_controller, PluginManager *_pluginManager)
     loadLimits();
     installApp();
     loadState();
+    loadGate();
     pluginManager->on("evt:history-shot-saved", [this](Event const &event) { onShotSaved(event.getInt("id")); });
     pluginManager->on("profiles:profile:select", [this](Event const &) { expiryDirty = true; });
+    pluginManager->on("controller:mode:change", [this](Event const &event) { onModeChange(event.getInt("value")); });
+    // A flush of the brew head, from the machine's button or either web UI.
+    pluginManager->on("controller:flush", [this](Event const &) {
+        flushes++;
+        ESP_LOGI(TAG, "Brew head flushed (%d since the last shot)", flushes);
+    });
     ESP_LOGI(TAG, "Dial-in plugin %s ready (storage: %s)", DIALIN_PLUGIN_VERSION, storage() ? "yes" : "no SD card");
 }
 
@@ -385,6 +394,10 @@ String DialInPlugin::dialingBeanFor(const String &profileId, const String &profi
 }
 
 void DialInPlugin::onShotSaved(int shotId) {
+    // A shot leaves grounds in the head and proves the machine is warm: flush again
+    // before the next one, but do not ask for another 15 minutes of warming up.
+    flushes = 0;
+    preheatArmed = false;
     if (shotId > lastShotId) {
         lastShotId = shotId;
         saveState();
@@ -588,6 +601,10 @@ void DialInPlugin::attachRoutes(AsyncWebServer &server) {
                [this](AsyncWebServerRequest *request, const std::string &body) { handleProfileCheck(request, body, true); });
     onWithBody(server, "/api/dialin/logo", HTTP_POST,
                [this](AsyncWebServerRequest *request, const std::string &body) { handleLogoStart(request, body); });
+    onWithBody(server, "/api/dialin/gate", HTTP_POST,
+               [this](AsyncWebServerRequest *request, const std::string &body) { handleGate(request, body, true); });
+    server.on(AsyncURIMatcher::exact("/api/dialin/gate"), HTTP_GET,
+              [this](AsyncWebServerRequest *request) { handleGate(request, "", false); });
     server.on(AsyncURIMatcher::exact("/api/dialin/logo/data"), HTTP_GET, [this](AsyncWebServerRequest *request) { handleLogoData(request); });
     server.on(AsyncURIMatcher::exact("/api/dialin/logo"), HTTP_GET, [this](AsyncWebServerRequest *request) { handleLogoStatus(request); });
 
@@ -626,6 +643,17 @@ void DialInPlugin::handleStatus(AsyncWebServerRequest *request) {
     doc["appVersion"] = dialin_app::VERSION;
     doc["busy"] = controller->isActive();
     doc["tempOffset"] = controller->getSettings().getTemperatureOffset();
+    JsonObject ready = doc["ready"].to<JsonObject>();
+    ready["enabled"] = gate.enabled;
+    ready["mode"] = currentMode;
+    ready["preheatArmed"] = preheatArmed;
+    ready["preheatSeconds"] = preheatSeconds();
+    ready["preheatRequiredS"] = gate.preheatMinutes * 60;
+    ready["preheatOk"] = !isPreheatShort();
+    ready["flushes"] = flushes;
+    ready["flushesRequired"] = gate.flushesRequired;
+    ready["flushOk"] = !isFlushShort();
+    ready["standbyMinutes"] = gate.standbyMinutes;
     if (controller->isSDCard()) {
         doc["totalBytes"] = (double)SD_MMC.totalBytes();
         doc["usedBytes"] = (double)SD_MMC.usedBytes();
@@ -814,6 +842,107 @@ void DialInPlugin::handleData(AsyncWebServerRequest *request, const std::string 
     } else {
         sendError(request, 405, "Method not allowed.");
     }
+}
+
+// ---------------------------------------------------------------- shot gate
+
+// Standby and brew mode are the two states that matter: waking from a long standby
+// starts the preheat clock, and a shot or a wake-up clears the flush count.
+void DialInPlugin::onModeChange(int mode) {
+    const unsigned long now = millis();
+    const int was = currentMode;
+    currentMode = mode;
+    if (mode == MODE_STANDBY) {
+        standbySince = now;
+        brewModeSince = 0;
+        return;
+    }
+    if (mode == MODE_BREW && was != MODE_BREW) {
+        brewModeSince = now;
+        flushes = 0; // the machine has been sitting: flush before the first shot
+        // Only a long standby calls for a full warm-through; a quick trip through
+        // the steam or water mode leaves the machine hot.
+        const bool longStandby = was == MODE_STANDBY && standbySince > 0 &&
+                                 now - standbySince >= (unsigned long)gate.standbyMinutes * 60UL * 1000UL;
+        if (longStandby || was == -1)
+            preheatArmed = true;
+        standbySince = 0;
+    }
+}
+
+int DialInPlugin::preheatSeconds() const {
+    if (brewModeSince == 0)
+        return -1;
+    return (int)((millis() - brewModeSince) / 1000);
+}
+
+bool DialInPlugin::isPreheatShort() const {
+    if (!gate.enabled || !preheatArmed || currentMode != MODE_BREW)
+        return false;
+    const int elapsed = preheatSeconds();
+    return elapsed >= 0 && elapsed < gate.preheatMinutes * 60;
+}
+
+bool DialInPlugin::isFlushShort() const {
+    if (!gate.enabled || currentMode != MODE_BREW)
+        return false;
+    return flushes < gate.flushesRequired;
+}
+
+void DialInPlugin::loadGate() {
+    fs::FS *fs = storage();
+    if (fs == nullptr || !fs->exists(GATE_PATH))
+        return;
+    File f = fs->open(GATE_PATH, "r");
+    if (!f)
+        return;
+    JsonDocument doc;
+    if (deserializeJson(doc, f) == DeserializationError::Ok) {
+        gate.enabled = doc["enabled"] | gate.enabled;
+        gate.preheatMinutes = std::clamp((int)(doc["preheatMinutes"] | gate.preheatMinutes), 0, 120);
+        gate.flushesRequired = std::clamp((int)(doc["flushesRequired"] | gate.flushesRequired), 0, 10);
+        gate.standbyMinutes = std::clamp((int)(doc["standbyMinutes"] | gate.standbyMinutes), 0, 240);
+    }
+    f.close();
+}
+
+void DialInPlugin::saveGate() {
+    fs::FS *fs = storage();
+    if (fs == nullptr)
+        return;
+    File f = fs->open(GATE_PATH, "w");
+    if (!f)
+        return;
+    JsonDocument doc;
+    doc["enabled"] = gate.enabled;
+    doc["preheatMinutes"] = gate.preheatMinutes;
+    doc["flushesRequired"] = gate.flushesRequired;
+    doc["standbyMinutes"] = gate.standbyMinutes;
+    serializeJson(doc, f);
+    f.close();
+}
+
+void DialInPlugin::handleGate(AsyncWebServerRequest *request, const std::string &body, bool write) {
+    if (write) {
+        JsonDocument in;
+        if (deserializeJson(in, body) != DeserializationError::Ok) {
+            sendError(request, 400, "That is not valid JSON.");
+            return;
+        }
+        gate.enabled = in["enabled"] | gate.enabled;
+        gate.preheatMinutes = std::clamp((int)(in["preheatMinutes"] | gate.preheatMinutes), 0, 120);
+        gate.flushesRequired = std::clamp((int)(in["flushesRequired"] | gate.flushesRequired), 0, 10);
+        gate.standbyMinutes = std::clamp((int)(in["standbyMinutes"] | gate.standbyMinutes), 0, 240);
+        saveGate();
+    }
+    JsonDocument doc;
+    doc["ok"] = true;
+    JsonObject g = doc["gate"].to<JsonObject>();
+    g["enabled"] = gate.enabled;
+    g["preheatMinutes"] = gate.preheatMinutes;
+    g["flushesRequired"] = gate.flushesRequired;
+    g["standbyMinutes"] = gate.standbyMinutes;
+    sendJson(request, 200, doc);
 }
 
 // ---------------------------------------------------------------- use-by date

@@ -17,6 +17,8 @@ enum WarningType {
     WARNING_DIALIN_FEEDBACK, // a Dial-in shot still needs tasting feedback
     WARNING_DIALIN_EXPIRED,  // the active coffee is past its use-by date
     WARNING_DIALIN_LOWSTOCK, // less than four shots left in the active coffee's bag
+    WARNING_DIALIN_PREHEAT,  // not warmed up long enough since waking from standby
+    WARNING_DIALIN_FLUSHES,  // the brew head has not been flushed enough times yet
     WARNING_TYPE_COUNT
 };
 
