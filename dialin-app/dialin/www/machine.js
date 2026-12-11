@@ -33,6 +33,19 @@ export function readyLines(ready) {
   } else if (!standby) {
     out.push({ key: 'preheat', label: 'Warmed up', value: 'Machine is hot', met: true, note: 'No long standby since the last shot' });
   }
+  if (ready.temperatureTolerance > 0 && !standby) {
+    const t = Number(ready.temperature);
+    const target = Number(ready.targetTemperature);
+    out.push({
+      key: 'temperature',
+      label: 'At brew temperature',
+      value: Number.isFinite(t) ? `${t.toFixed(1)} °C` : '—',
+      met: !!ready.temperatureOk,
+      note: ready.temperatureOk
+        ? `Holding at ${target.toFixed(0)} °C`
+        : `Target ${target.toFixed(0)} °C ±${ready.temperatureTolerance} °C, and steady`,
+    });
+  }
   out.push({
     key: 'flush',
     label: 'Brew head flushed',
@@ -69,7 +82,7 @@ export function initMachine({ gm, getStatus }) {
     // The preheat clock ticks on between polls.
     panel.innerHTML =
       `<div class="row spread"><strong>Shot readiness</strong>
-        <span class="pill ${standby ? '' : all ? 'ok' : 'alarm'}">${standby ? 'In standby' : all ? 'Ready to brew' : 'Not ready'}</span></div>` +
+        <span class="pill ${standby ? '' : all ? 'ok' : 'alarm flashing'}">${standby ? 'In standby' : all ? 'Ready to brew' : 'Not ready'}</span></div>` +
       lines
         .map(
           l => `<div class="ready-row"><span>${l.label}</span>

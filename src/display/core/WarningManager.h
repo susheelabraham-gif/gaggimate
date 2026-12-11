@@ -19,6 +19,7 @@ enum WarningType {
     WARNING_DIALIN_LOWSTOCK, // less than four shots left in the active coffee's bag
     WARNING_DIALIN_PREHEAT,  // not warmed up long enough since waking from standby
     WARNING_DIALIN_FLUSHES,  // the brew head has not been flushed enough times yet
+    WARNING_DIALIN_TEMP,     // not at the profile's brew temperature yet
     WARNING_TYPE_COUNT
 };
 

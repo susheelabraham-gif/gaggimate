@@ -654,6 +654,10 @@ void DialInPlugin::handleStatus(AsyncWebServerRequest *request) {
     ready["flushesRequired"] = gate.flushesRequired;
     ready["flushOk"] = !isFlushShort();
     ready["standbyMinutes"] = gate.standbyMinutes;
+    ready["temperature"] = controller->getCurrentTemp();
+    ready["targetTemperature"] = controller->getTargetTemp();
+    ready["temperatureTolerance"] = gate.temperatureTolerance;
+    ready["temperatureOk"] = !isTemperatureShort();
     if (controller->isSDCard()) {
         doc["totalBytes"] = (double)SD_MMC.totalBytes();
         doc["usedBytes"] = (double)SD_MMC.usedBytes();
@@ -883,6 +887,21 @@ bool DialInPlugin::isPreheatShort() const {
     return elapsed >= 0 && elapsed < gate.preheatMinutes * 60;
 }
 
+// The boiler is at the profile's temperature and settled there. GaggiMate samples the
+// last 20 s to decide "stable"; both have to hold, so a boiler on its way up does not
+// pass on the strength of one reading.
+bool DialInPlugin::isTemperatureShort() const {
+    if (!gate.enabled || gate.temperatureTolerance <= 0 || currentMode != MODE_BREW)
+        return false;
+    const float target = controller->getTargetTemp();
+    if (target <= 0)
+        return false;
+    const float current = controller->getCurrentTemp();
+    if (fabsf(current - target) > gate.temperatureTolerance)
+        return true;
+    return !controller->getWarnings().isTemperatureStable();
+}
+
 bool DialInPlugin::isFlushShort() const {
     if (!gate.enabled || currentMode != MODE_BREW)
         return false;
@@ -902,6 +921,7 @@ void DialInPlugin::loadGate() {
         gate.preheatMinutes = std::clamp((int)(doc["preheatMinutes"] | gate.preheatMinutes), 0, 120);
         gate.flushesRequired = std::clamp((int)(doc["flushesRequired"] | gate.flushesRequired), 0, 10);
         gate.standbyMinutes = std::clamp((int)(doc["standbyMinutes"] | gate.standbyMinutes), 0, 240);
+        gate.temperatureTolerance = std::clamp((float)(doc["temperatureTolerance"] | gate.temperatureTolerance), 0.0f, 10.0f);
     }
     f.close();
 }
@@ -918,6 +938,7 @@ void DialInPlugin::saveGate() {
     doc["preheatMinutes"] = gate.preheatMinutes;
     doc["flushesRequired"] = gate.flushesRequired;
     doc["standbyMinutes"] = gate.standbyMinutes;
+    doc["temperatureTolerance"] = gate.temperatureTolerance;
     serializeJson(doc, f);
     f.close();
 }
@@ -933,6 +954,7 @@ void DialInPlugin::handleGate(AsyncWebServerRequest *request, const std::string 
         gate.preheatMinutes = std::clamp((int)(in["preheatMinutes"] | gate.preheatMinutes), 0, 120);
         gate.flushesRequired = std::clamp((int)(in["flushesRequired"] | gate.flushesRequired), 0, 10);
         gate.standbyMinutes = std::clamp((int)(in["standbyMinutes"] | gate.standbyMinutes), 0, 240);
+        gate.temperatureTolerance = std::clamp((float)(in["temperatureTolerance"] | gate.temperatureTolerance), 0.0f, 10.0f);
         saveGate();
     }
     JsonDocument doc;
@@ -942,6 +964,7 @@ void DialInPlugin::handleGate(AsyncWebServerRequest *request, const std::string 
     g["preheatMinutes"] = gate.preheatMinutes;
     g["flushesRequired"] = gate.flushesRequired;
     g["standbyMinutes"] = gate.standbyMinutes;
+    g["temperatureTolerance"] = gate.temperatureTolerance;
     sendJson(request, 200, doc);
 }
 

@@ -254,6 +254,7 @@ $('#gate').addEventListener('submit', async e => {
       preheatMinutes: Number(f.preheatMinutes) || 0,
       standbyMinutes: Number(f.standbyMinutes) || 0,
       flushesRequired: Number(f.flushesRequired) || 0,
+      temperatureTolerance: Number(f.temperatureTolerance) || 0,
     });
     // Keep the status in step so the Machine tab shows the new figures at once.
     if (pluginInfo?.ready && res.gate) {
@@ -262,6 +263,7 @@ $('#gate').addEventListener('submit', async e => {
         preheatRequiredS: res.gate.preheatMinutes * 60,
         standbyMinutes: res.gate.standbyMinutes,
         flushesRequired: res.gate.flushesRequired,
+        temperatureTolerance: res.gate.temperatureTolerance,
       });
     }
     toast('Saved on the machine.', 'ok');
@@ -336,6 +338,8 @@ function renderGateSettings() {
     <label><span>Warm up for</span><span class="input"><input name="preheatMinutes" type="number" min="0" max="120" step="1" value="${g.preheatRequiredS / 60}" inputmode="numeric"/><span class="unit">min</span></span>
       <span class="muted small">After the machine has been in standby a while, a shot needs this long in brew mode first.</span></label>
     <label><span>Standby that counts as cold</span><span class="input"><input name="standbyMinutes" type="number" min="0" max="240" step="1" value="${g.standbyMinutes}" inputmode="numeric"/><span class="unit">min</span></span></label>
+    <label><span>Temperature tolerance</span><span class="input"><input name="temperatureTolerance" type="number" min="0" max="10" step="0.5" value="${g.temperatureTolerance}" inputmode="decimal"/><span class="unit">°C</span></span>
+      <span class="muted small">How far from the profile's brew temperature still counts as ready. 0 turns the check off.</span></label>
     <label><span>Flushes before a shot</span><span class="input"><input name="flushesRequired" type="number" min="0" max="10" step="1" value="${g.flushesRequired}" inputmode="numeric"/><span class="unit">flushes</span></span>
       <span class="muted small">Counted again after every shot.</span></label>
     <button type="submit" class="primary">Save</button>`;

@@ -20,6 +20,7 @@ const WarningInfo WARNING_INFO[WARNING_TYPE_COUNT] = {
     {"dialinLowStock", "Coffee nearly finished (under 4 shots left)"},
     {"dialinPreheat", "Still warming up (Dial-in asks for a longer preheat)"},
     {"dialinFlushes", "Flush the brew head before this shot"},
+    {"dialinTemp", "Not at the profile's brew temperature yet"},
 };
 } // namespace
 
@@ -85,6 +86,7 @@ void WarningManager::evaluate() {
     active[WARNING_DIALIN_LOWSTOCK] = DialIn.isCoffeeLow();
     active[WARNING_DIALIN_PREHEAT] = DialIn.isPreheatShort();
     active[WARNING_DIALIN_FLUSHES] = DialIn.isFlushShort();
+    active[WARNING_DIALIN_TEMP] = DialIn.isTemperatureShort();
 
     level[WARNING_WATER] = settings.getWarnWaterLevel();
     level[WARNING_FLUSH] = settings.getWarnFlush();
@@ -102,6 +104,7 @@ void WarningManager::evaluate() {
     // Error level: pressing brew asks to confirm before a shot that is not ready.
     level[WARNING_DIALIN_PREHEAT] = WARNING_LEVEL_ERROR;
     level[WARNING_DIALIN_FLUSHES] = WARNING_LEVEL_ERROR;
+    level[WARNING_DIALIN_TEMP] = WARNING_LEVEL_ERROR;
 }
 
 bool WarningManager::isWarn(WarningType type) const { return active[type] && level[type] == WARNING_LEVEL_WARN; }

@@ -21,7 +21,7 @@ class Controller;
 class PluginManager;
 struct Profile;
 
-#define DIALIN_PLUGIN_VERSION "0.7.0"
+#define DIALIN_PLUGIN_VERSION "0.7.1"
 // GaggiMate 1.10 added ratio targets and a profile dose.
 #define DIALIN_HAS_RATIO_TARGET 1
 
@@ -52,6 +52,8 @@ class DialInPlugin : public Plugin {
     bool isFlushShort() const;
     int preheatSeconds() const; // seconds in brew mode since waking, -1 when not warming up
     int flushCount() const { return flushes; }
+    // Within tolerance of the selected profile's brew temperature, and holding there.
+    bool isTemperatureShort() const;
 
     // Exposed for tests: "YYYY-MM-DD" strictly before today's date.
     static bool isPastDate(const String &useBy, const String &today);
@@ -112,6 +114,7 @@ class DialInPlugin : public Plugin {
         int preheatMinutes = 15;  // in brew mode before the first shot after a long standby
         int flushesRequired = 2;  // flushes of the brew head before every shot
         int standbyMinutes = 10;  // standby this long arms the preheat requirement
+        float temperatureTolerance = 1.0f; // °C from the profile's target, 0 = don't check
     } gate;
     int currentMode = -1;
     unsigned long brewModeSince = 0;   // millis() when brew mode was entered, 0 when not in it
